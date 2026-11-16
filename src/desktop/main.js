@@ -192,6 +192,18 @@ function createOverlayWindow() {
   });
 }
 
+// Windows keeps a single top-of-Z-order slot: another always-on-top window or
+// a fullscreen app can end up above MAI after she was marked topmost once at
+// creation. Re-assert so she stays above every visible window.
+const TOPMOST_REASSERT_MS = 1000;
+function keepOverlayOnTop() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    mainWindow.setAlwaysOnTop(true, 'screen-saver');
+    mainWindow.moveTop();
+  } catch (e) { /* window is closing */ }
+}
+
 function createTray() {
   // Use a small frame from the sprite assets as the tray icon
   const iconPath = path.join(__dirname, '..', '..', 'assets', 'mai', 'animations', 'idle_right', 'frame_0.png');
@@ -382,6 +394,7 @@ app.whenReady().then(() => {
   createOverlayWindow();
   createTray();
   setupAutoWatchers();
+  setInterval(keepOverlayOnTop, TOPMOST_REASSERT_MS);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
