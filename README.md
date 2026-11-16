@@ -162,6 +162,13 @@ When you touch this codebase, you must:
 npm start
 ```
 
+### 🖥️ Desktop Icon (runs without a terminal)
+MAI installs (and repairs) a **MAI (mai0501)** shortcut on your desktop every time she starts, so a fresh clone gets the icon automatically:
+
+- **Double-click the icon** → MAI starts hidden and detached from any terminal, and keeps running until you pick **Exit MAI** from the tray.
+- The installer (`install_desktop_icon.ps1`) is idempotent and path-independent — it exits immediately when the shortcut already points at this checkout.
+- Run it by hand if you prefer: `powershell -NoProfile -ExecutionPolicy Bypass -File install_desktop_icon.ps1`
+
 ### Run Automated System Verification Tests
 ```bash
 npm test

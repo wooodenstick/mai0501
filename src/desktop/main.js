@@ -6,7 +6,7 @@
 const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawnSync } = require('child_process');
+const { spawnSync, spawn } = require('child_process');
 const SettingsManager = require('../settings/SettingsManager');
 
 let mainWindow = null;
@@ -395,6 +395,18 @@ app.whenReady().then(() => {
   createTray();
   setupAutoWatchers();
   setInterval(keepOverlayOnTop, TOPMOST_REASSERT_MS);
+
+  // Make sure the "MAI (mai0501)" desktop shortcut exists — a fresh clone
+  // gets its icon on the very first run. Best-effort and idempotent: the
+  // installer exits fast when the shortcut is already correct.
+  if (process.platform === 'win32') {
+    try {
+      spawn('powershell', [
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        path.join(PROJECT_ROOT, 'install_desktop_icon.ps1')
+      ], { stdio: 'ignore', windowsHide: true }).on('error', () => { /* icon is optional */ });
+    } catch (e) { /* icon is optional */ }
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
