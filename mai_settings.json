@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "paused": false,
+  "scale": 2.3,
+  "edgeActivityWeight": 75,
+  "centerExplorationWeight": 15,
+  "playfulWeight": 10,
+  "throwStrength": 0.85,
+  "pickupSensitivity": 1,
+  "soundEnabled": true,
+  "soundVolume": 0.3,
+  "alwaysOnTop": true,
+  "currentMonitorIndex": 0,
+  "launchCount": 108,
+  "autoRestartCount": 94
+}

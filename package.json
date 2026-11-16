@@ -1,0 +1,24 @@
+{
+  "name": "mai0501",
+  "version": "1.0.0",
+  "description": "An autonomous pixel-art Indian cat living on the desktop",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/verify_systems.js",
+    "build:sprites": "node scripts/build_all_animations.js"
+  },
+  "keywords": [
+    "pixel-art",
+    "desktop-pet",
+    "cat",
+    "mai0501",
+    "indian-cat",
+    "desi-cat"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.3.2"
+  }
+}

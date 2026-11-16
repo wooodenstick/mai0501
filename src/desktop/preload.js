@@ -1,0 +1,27 @@
+/**
+ * MAI Desktop Overlay Preload Script
+ * Secure IPC bridge between Main process and Renderer
+ */
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('maiDesktop', {
+  setIgnoreMouseEvents: (ignore, forward = true) => {
+    ipcRenderer.send('set-ignore-mouse-events', ignore, { forward });
+  },
+  onSettingsUpdate: (callback) => {
+    ipcRenderer.on('settings-updated', (event, data) => callback(data));
+  },
+  onResetPosition: (callback) => {
+    ipcRenderer.on('reset-position', () => callback());
+  },
+  onRestarting: (callback) => {
+    ipcRenderer.on('restarting', (event, data) => callback(data));
+  },
+  getInitialData: () => {
+    return ipcRenderer.invoke('get-initial-data');
+  },
+  saveSettings: (settings) => {
+    ipcRenderer.send('save-settings', settings);
+  }
+});
