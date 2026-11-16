@@ -72,8 +72,8 @@ function renderKitten(options = {}) {
     setPixel(grid, 8, cy + 4, 'P');
     setPixel(grid, 9, cy + 4, 'P');
 
-    // Pink inner ear
-    fillRect(grid, 10, cy - 4, 3, 3, 'P');
+    // White inner ear
+    fillRect(grid, 10, cy - 4, 3, 3, 'E');
     fillRect(grid, 9, cy - 5, 2, 2, 'E');
 
     // Striped tail wrapping around
@@ -405,7 +405,7 @@ function renderKitten(options = {}) {
 }
 
 /**
- * Adorable Kitten Head (chunky, big eyes, pink nose, ear highlights)
+ * Adorable Kitten Head (chunky, big eyes, pink nose, white inner ears)
  */
 function renderKittenHead(grid, x, y, eyeState = 'open', isPetted = false) {
   x = Math.floor(x);
@@ -414,13 +414,13 @@ function renderKittenHead(grid, x, y, eyeState = 'open', isPetted = false) {
   // 1. EARS
   // Left ear
   fillRect(grid, x + 1, y - 4, 4, 5, 'O');
-  fillRect(grid, x + 2, y - 3, 2, 3, 'E'); // Pink inside
-  setPixel(grid, x + 2, y - 2, 'W');
+  fillRect(grid, x + 2, y - 3, 2, 3, 'E'); // White inside
+  setPixel(grid, x + 2, y - 2, 'E');
 
   // Right ear
   fillRect(grid, x + 9, y - 4, 4, 5, 'O');
-  fillRect(grid, x + 10, y - 3, 2, 3, 'E'); // Pink inside
-  setPixel(grid, x + 10, y - 2, 'W');
+  fillRect(grid, x + 10, y - 3, 2, 3, 'E'); // White inside
+  setPixel(grid, x + 10, y - 2, 'E');
 
   // 2. HEAD OUTLINE & SHAPE
   fillRect(grid, x, y, 14, 10, 'O');
