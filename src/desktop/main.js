@@ -403,6 +403,7 @@ ipcMain.on('set-ignore-mouse-events', (event, ignore, options) => {
 
 ipcMain.handle('get-initial-data', () => {
   return {
+    presence: companion.presence,
     memory: companion.memory,
     automatic: settingsManager.get('surprises')!==false,
     bounds: mainWindow.getContentBounds(),

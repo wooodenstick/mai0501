@@ -27,6 +27,20 @@ public class Pet extends Service {
   private volatile int width,height;
   private volatile boolean touching,stopped,loaded;
   private String pending="";
+  private volatile String pose="{}";
+  private volatile boolean claim,hidden;
+  private boolean asleep;
+  private long lastSync=SystemClock.elapsedRealtime();
+  private SSLContext ctx;
+  private String lastMode="single";
+  private void show(boolean visible){
+    if(stopped || hidden==!visible)return;
+    hidden=!visible;
+    if(hidden)params.flags|=WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    else params.flags&=~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    wm.updateViewLayout(web,params);
+    web.animate().alpha(visible?1f:0f).setDuration(320).start();
+  }
   private int lastX=-1,lastY=-1;
 
   public IBinder onBind(Intent intent){return null;}
@@ -101,7 +115,7 @@ public class Pet extends Service {
       String html=store.getString("html",null);
       if(html==null)try(InputStream in=getAssets().open("mai.html")){html=read(in,4000000);}
       load(html);
-      worker.scheduleWithFixedDelay(this::sync,2,15,TimeUnit.SECONDS);
+      worker.scheduleWithFixedDelay(this::sync,1,2,TimeUnit.SECONDS);
     }catch(Exception e){stopSelf();}
   }
   void load(String html){
@@ -116,7 +130,12 @@ public class Pet extends Service {
   }
   public int onStartCommand(Intent intent,int flags,int id){
     if(intent!=null&&intent.getAction()!=null)pending=intent.getAction();
-    if("stop".equals(pending))stopSelf();else deliver();
+    if("stop".equals(pending))stopSelf();
+    else {
+      claim=true;
+      if("summon".equals(pending))pending="";
+      deliver();
+    }
     return START_NOT_STICKY;
   }
   public void onDestroy(){
@@ -135,6 +154,11 @@ public class Pet extends Service {
         .put("settings",new JSONObject().put("scale",2).put("soundEnabled",false))
         .put("memory",store.contains("memory")?new JSONObject(store.getString("memory","{}")):null).toString();
     }
+    @JavascriptInterface public void pose(String json){
+      if(json.length()>2048)return;
+      pose=json;
+      if(json.contains("\"claim\":true"))claim=true;
+    }
     @JavascriptInterface public void ready(){ui.post(()->{loaded=true;deliver();});}
     @JavascriptInterface public void save(String json){
       if(!stopped && loaded && json.length()<65000)store.edit().putString("memory",json).apply();
@@ -151,18 +175,27 @@ public class Pet extends Service {
     }
   }
   void sync(){
-    if(stopped||touching||!store.contains("pair")||!getSystemService(PowerManager.class).isInteractive())return;
+    if(stopped||!store.contains("pair"))return;
+    if(!getSystemService(PowerManager.class).isInteractive() || getSystemService(KeyguardManager.class).isKeyguardLocked()){
+      if(!asleep)ui.post(()->show(false));
+      asleep=true;
+      return;
+    }
+    boolean waking=asleep;
+    asleep=false;
     HttpsURLConnection conn=null;
     try{
       JSONObject pair=new JSONObject(store.getString("pair","{}"));
+      if(ctx==null){
       KeyStore trust=KeyStore.getInstance(KeyStore.getDefaultType());
       trust.load(null);
       trust.setCertificateEntry("home",CertificateFactory.getInstance("X.509").generateCertificate(
         new ByteArrayInputStream(pair.getString("cert").getBytes(UTF_8))));
       TrustManagerFactory tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
       tm.init(trust);
-      SSLContext ctx=SSLContext.getInstance("TLS");
+      ctx=SSLContext.getInstance("TLS");
       ctx.init(null,tm.getTrustManagers(),null);
+      }
       String ip=pair.getString("ip");
       if(!android.util.Patterns.IP_ADDRESS.matcher(ip).matches())throw new IOException();
       conn=(HttpsURLConnection)new URL("https://"+ip+":39451/mai").openConnection();
@@ -175,16 +208,25 @@ public class Pet extends Service {
       conn.setRequestProperty("Content-Type","application/json");
       conn.setDoOutput(true);
       String original=store.getString("memory","{}");
-      JSONObject req=new JSONObject().put("revision",store.getString("revision","")).put("memory",new JSONObject(original));
+      boolean requesting=claim;
+      JSONObject req=new JSONObject(pose).put("device","android").put("wake",waking)
+        .put("claim",requesting||touching).put("revision",store.getString("revision","")).put("memory",new JSONObject(original));
       try(OutputStream out=conn.getOutputStream()){out.write(req.toString().getBytes(UTF_8));}
       JSONObject reply;
       try(InputStream in=conn.getInputStream()){reply=new JSONObject(read(in,4000000));}
+      if(requesting)claim=false;
+      lastSync=SystemClock.elapsedRealtime();
+      JSONObject presence=reply.optJSONObject("presence");
+      if(presence!=null)lastMode=presence.optString("mode");
       JSONObject mem=reply.getJSONObject("memory");
       boolean replace=reply.has("html")||!mem.getString("id").equals(new JSONObject(original).optString("id"));
       String html=reply.optString("html",store.getString("html",null));
       String rev=reply.getString("revision");
       ui.post(()->{
         if(stopped||touching||!store.getString("memory","{}").equals(original))return;
+        show(presence==null||presence.optBoolean("visible"));
+        if(loaded&&presence!=null)web.evaluateJavascript("window.receivePresence?.("+presence.toString()+")",null);
+        if(!replace && original.equals(mem.toString()))return;
         SharedPreferences.Editor edit=store.edit().putString("memory",mem.toString())
           .putString("revision",rev).putString("status","Last synced "+new java.util.Date());
         if(replace)edit.putString("html",html);
@@ -192,7 +234,13 @@ public class Pet extends Service {
         if(replace)load(html);
         else if(loaded)web.evaluateJavascript("receiveMai(JSON.parse("+JSONObject.quote(mem.toString())+"))",null);
       });
-    }catch(Exception e){store.edit().putString("status","Offline · Using the saved version of Mai").apply();}
+    }catch(Exception e){
+      ctx=null;
+      if(SystemClock.elapsedRealtime()-lastSync>7000 && "single".equals(lastMode)){
+        ui.post(()->show(false));
+      }
+      store.edit().putString("status","Offline · Waiting for Mai’s home PC").apply();
+    }
     finally {if(conn!=null)conn.disconnect();}
   }
 }

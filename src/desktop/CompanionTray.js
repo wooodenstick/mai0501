@@ -21,14 +21,23 @@ class CompanionTray {
     this.still=0;
     ipcMain.on('memory',(event,data)=>{
       if(event.sender!==getWindow()?.webContents || data?.id!==this.memory.id) return;
+      if(this.presence && !this.presence.lead && data.touched<=this.memory.touched)return;
       this.memory=Companion.memory(data);
       this.persist();
     });
+    ipcMain.on('pose',(event,data)=>{
+      if(event.sender!==getWindow()?.webContents)return;
+      this.frame=data.frame;
+      this.frameEpoch=data.epoch;
+      if(data.claim)this.claim=true;
+    });
     const away=()=>{
+      this.locked=true;
       this.awayAt=Date.now();
       this.send('save');
     };
     const back=()=>{
+      this.locked=false;
       if(this.awayAt && Date.now()-this.awayAt>60000) this.send('return');
       this.awayAt=0;
     };
@@ -38,6 +47,16 @@ class CompanionTray {
     powerMonitor.on('unlock-screen',back);
     app.on('will-quit',()=>this.monitor?.kill());
     if(settings.get('quietFullscreen')) this.fullscreen(true);
+  }
+
+  showPresence(state){
+    const previous=this.presence;
+    this.presence=state;
+    const win=this.getWindow();
+    if(!win||win.isDestroyed())return;
+    if(!state.visible)win.setIgnoreMouseEvents(true,{forward:true});
+    if(!state.lead || !previous || previous.epoch!==state.epoch || previous.mode!==state.mode)
+      win.webContents.send('presence',state);
   }
 
   applyRemote(data) {
@@ -67,6 +86,7 @@ class CompanionTray {
   }
 
   pulse() {
+    this.heartbeat?.(this.locked||this.hidden||this.settings.get('paused')?999:powerMonitor.getSystemIdleTime());
     // Only infer recent non-pointer activity. No key listener or window titles.
     const p=screen.getCursorScreenPoint();
     if(this.x!==p.x || this.y!==p.y) this.still=0;
@@ -134,6 +154,13 @@ class CompanionTray {
     const settings=this.settings;
     const action=(label,key)=>({label,click:()=>this.send(key)});
     return [
+      ...(this.control ? [{label:'One Mai',submenu:[
+        {label:'Bring Mai here',click:()=>this.control(process.platform==='darwin'?'mac':'windows')},
+        {label:'Send to phone',click:()=>this.control('android')},
+        ...(this.host?[{label:'Send to Mac',click:()=>this.control('mac')},
+          {label:'Mirror on all devices',type:'checkbox',checked:this.host.mode==='mirror',
+           click:item=>this.control(item.checked?'mirror':'single')}]:[])
+      ]}] : []),
       ...(this.pair ? [{label:'Pair with Windows…',click:this.pair}] : []),
       action('Come sit nearby','near'),action('Remember this spot','remember'),action('Go to favourite spot','home'),
       {label:'Little things',submenu:[

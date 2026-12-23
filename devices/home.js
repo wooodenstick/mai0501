@@ -20,6 +20,7 @@ function start(dir,tray){
   if(!fs.existsSync(config)) return;
   const {ip,token,cert}=JSON.parse(fs.readFileSync(config));
   const {revision,html}=bundle();
+  const presence=require('./presence').attach(dir,tray);
   const server=https.createServer({key:fs.readFileSync(path.join(dir,'home.key')),cert,minVersion:'TLSv1.2'},(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     if(req.method!=='POST'||req.url!=='/mai'||req.headers.authorization!=='Bearer '+token){
@@ -30,12 +31,13 @@ function start(dir,tray){
     req.on('end',()=>{
       try{
         const data=JSON.parse(body);
-        if(data.memory?.id===tray.memory.id){
+        const view=data.device?presence(data):undefined;
+        if(!view && !tray.host.last.has('android') && data.memory?.id===tray.memory.id){
           const combined=merge(tray.memory,data.memory);
           if(JSON.stringify(combined)!==JSON.stringify(tray.memory)) tray.applyRemote(combined);
         }
         res.setHeader('Content-Type','application/json');
-        res.end(JSON.stringify({revision,html:data.revision===revision?undefined:html,memory:tray.memory}));
+        res.end(JSON.stringify({presence:view,revision,html:data.revision===revision?undefined:html,memory:tray.memory}));
       }catch{res.writeHead(400).end();}
     });
   });
@@ -43,7 +45,7 @@ function start(dir,tray){
   server.listen(39451,ip);
   return server;
 }
-function exchange(pair,revision,memory){
+function exchange(pair,revision,memory,packet={}){
   return new Promise((resolve,reject)=>{
     const req=https.request({hostname:pair.ip,port:39451,ca:pair.cert,path:'/mai',method:'POST',
       headers:{Authorization:'Bearer '+pair.token,'Content-Type':'application/json'}},res=>{
@@ -58,7 +60,7 @@ function exchange(pair,revision,memory){
     });
     req.on('error',reject);
     req.setTimeout(6000,()=>req.destroy(Error('Home unavailable')));
-    req.end(JSON.stringify({revision,memory}));
+    req.end(JSON.stringify({...packet,revision,memory}));
   });
 }
 module.exports={start,merge,exchange};

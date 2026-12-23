@@ -42,7 +42,7 @@ public class Main extends Activity {
       .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
     text("Only open the Mai.mai file from your own PC. Pairing lets that PC supply Mai’s code and exchange her memory and diary.",14);
     button("Allow Mai over apps",v->startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))));
-    button("Bring Mai out",v->start(""));
+    button("Bring Mai here",v->start("summon"));
     button("Play with yarn",v->start("yarn"));
     button("Let Mai rest off screen",v->{stopService(new Intent(this,Pet.class));});
     text("Tap to pet her. Drag and let go to play. She can nap while you’re away.",15);

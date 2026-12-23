@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -46,5 +46,6 @@ jobs:
           name: Mai-Android-test
           path: out/Mai.apk
           if-no-files-found: error
+
 
 

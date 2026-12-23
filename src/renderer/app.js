@@ -102,6 +102,59 @@ async function startApp() {
     }
   };
   window.maiDesktop?.onMemory?.(window.receiveMai);
+  let presence=null, lastReport=0, locallyBusyUntil=0;
+  const report=(claim=false)=>{
+    const b=behaviour;
+    const data={epoch:presence?.epoch,claim,frame:{
+      state:b.currentState,intent:b.intent,facing:b.facing,elapsed:b.stateTimer,
+      duration:Number.isFinite(b.stateDuration)?b.stateDuration:null,
+      energy:b.energy,affection:b.affection,curiosity:b.curiosity
+    }};
+    if(mobile)mobile.pose?.(JSON.stringify(data));
+    else window.maiDesktop?.reportPose?.(data);
+  };
+  function takeFocus(){
+    locallyBusyUntil=Date.now()+2200;
+    report(true);
+  }
+  document.body.style.transition='opacity 350ms ease, transform 350ms ease';
+  window.receivePresence=next=>{
+    if(!next)return;
+    const old=presence;
+    presence=next;
+    if(!old||old.visible!==next.visible) {
+      document.body.style.opacity=next.visible?'1':'0';
+      const edge=movement.currentEdge;
+      const slide=edge==='bottom'?'0,24px':edge==='top'?'0,-24px':edge==='right'?'24px,0':'-24px,0';
+      document.body.style.transform=next.visible?'none':'translate('+slide+')';
+      if(!next.visible) {
+        window.maiDesktop?.setIgnoreMouseEvents(true,true);
+        interaction.isPointerOver=false;
+        life.afterPet=0;
+      }
+    }
+    const f=next.frame;
+    const arriving=next.lead && old && !old.lead;
+    if(f && (!next.lead||arriving) && Date.now()>locallyBusyUntil &&
+       !interaction.isCarrying && !physics.isActive && !interaction.isMouseDown) {
+      behaviour.isLockedByInteraction=false;
+      behaviour.energy=f.energy;
+      behaviour.affection=f.affection;
+      behaviour.curiosity=f.curiosity;
+      behaviour.facing=f.facing;
+      // Never import another device's trip target or drag/physics lock.
+      const held=f.state==='BEING_PETTED'||f.state==='DEEPLY_RELAXED';
+      if(held && arriving)behaviour.setInteractionState(f.state,{duration:f.duration||1800});
+      else behaviour.transitionTo(f.state,f.duration||Infinity,f.intent==='return_to_edge'?null:f.intent);
+      behaviour.stateTimer=Math.min(f.elapsed,behaviour.stateDuration);
+      if(arriving){
+        life.reunion=false;
+        life.nextLook=Date.now()+6000;
+        if(!f.duration && f.state==='WALKING')behaviour.stateDuration=behaviour.stateTimer+1800;
+        lastInputAt=performance.now()-(['DOZING','NAPPING','SLEEPING'].includes(f.state)?22000:0);
+      }
+    }
+  };
   window.checkpointMai=()=>life.snapshot(Date.now());
   life.automatic=initialData.automatic!==false;
   life.diaryEnabled=initialData.settings.diary!==false;
@@ -142,6 +195,7 @@ async function startApp() {
 
   interaction.onPet = ({ isNearHead, consecutivePets }) => {
     life.pet(Date.now(),consecutivePets);
+    takeFocus();
     felineAudio.playPurr(1.8);
     if (consecutivePets % 3 === 0) {
       felineAudio.playGentleChirp();
@@ -164,6 +218,7 @@ async function startApp() {
       window.maiDesktop.setIgnoreMouseEvents(false);
     }
 
+    takeFocus();
     if(life.carry(Date.now())) felineAudio.playGentleChirp();
     physics.stop();
     behaviour.setInteractionState('BEING_CARRIED', {
@@ -222,6 +277,8 @@ async function startApp() {
   // Forwarded mouse events can repeat the same coordinates when MAI
   // crosses a stationary pointer. Only actual motion resets the quiet time.
   let lastInputAt = performance.now();
+  window.maiDesktop?.onPresence?.(window.receivePresence);
+  window.receivePresence(initialData.presence);
   let screenX = NaN, screenY = NaN;
   function noteMotion(e) {
     if (screenX !== e.screenX || screenY !== e.screenY) {
@@ -236,6 +293,7 @@ async function startApp() {
 
   let stroke=0,strokeTime=0,lastStroke=0,px=0,py=0;
   window.addEventListener('pointermove', (e) => {
+    if(presence && !presence.visible)return;
     noteMotion(e);
     const bounds = getCatBounds();
     interaction.handlePointerMove(e.clientX, e.clientY, bounds);
@@ -268,6 +326,7 @@ async function startApp() {
     if (e.button !== 0) return;
     lastInputAt = performance.now();
     const bounds = getCatBounds();
+    if(presence && !presence.visible)return;
     if (interaction.handlePointerDown(e.clientX, e.clientY, bounds)) {
       felineAudio.playClick(); // tiny "mip" the moment you press on her
       boostToFast();           // pickup/hold must feel immediate
@@ -418,7 +477,16 @@ async function startApp() {
     lastTime = now;
 
     const wall=Date.now();
-    if(!isPaused && wall-lastCheckpoint>=1000) {
+    if(presence && !presence.visible && !interaction.isCarrying && !physics.isActive) {
+      scheduleNext(false);
+      return;
+    }
+    const following=presence && !presence.lead && wall>locallyBusyUntil;
+    if(!isPaused && !following && wall-lastReport>=600){
+      lastReport=wall;
+      if(presence || mobile || window.maiDesktop?.reportPose)report();
+    }
+    if(!isPaused && !following && wall-lastCheckpoint>=1000) {
       lastCheckpoint=wall;
       life.clock(wall);
       if(nightMode!==life.night) {
@@ -463,7 +531,8 @@ async function startApp() {
           catSize
         };
 
-        const bState = behaviour.update(deltaMs, env);
+        if(following)behaviour.stateTimer=Math.min(behaviour.stateDuration,behaviour.stateTimer+deltaMs);
+        const bState = following?behaviour.getStatePayload(env):behaviour.update(deltaMs, env);
         const prevX = movement.x, prevY = movement.y;
         movement.update(deltaSec, bState);
         travelPixels = (Math.abs(movement.x-prevX) + Math.abs(movement.y-prevY)) * 36 / catSize.width;
@@ -489,7 +558,7 @@ async function startApp() {
 
     if(!isPaused) life.animate(currentBState,wall);
     const animResult = animation.update(isPaused ? 0 : deltaMs, currentBState);
-    if (!isPaused) dispatchActionSounds();
+    if (!isPaused && !following) dispatchActionSounds();
 
     // Rotate the local path and paw clearance with the edge: 0° on the floor,
     // ±90° on the walls, 180° on the ceiling. Upright while thrown, carried
@@ -522,6 +591,7 @@ async function startApp() {
     window.maiTouch=(type,x,y)=>window.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,screenX:x,screenY:y,button:0}));
     window.maiAction=action=>{
       lastInputAt=performance.now();
+      takeFocus();
       life.command(action,Date.now());
     };
     mobile.ready();
