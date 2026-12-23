@@ -106,8 +106,7 @@ const manifestData = {
     frameHeight: HEIGHT,
     sheetWidth,
     sheetHeight,
-    totalFrames,
-    generatedAt: new Date().toISOString()
+    totalFrames
   },
   animations: manifest,
   frames: spriteCoords
@@ -145,3 +144,4 @@ header.writeUInt32LE(iconImage.length, 14);
 header.writeUInt32LE(header.length, 18);
 fs.writeFileSync(path.join(__dirname, '..', 'Launch_MAI.ico'), Buffer.concat([header, iconImage]));
 require('./build_preview');
+
