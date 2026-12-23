@@ -11,15 +11,15 @@ const zlib = require('zlib');
 // Palette definition matching the user's inspiration references
 const PALETTE = {
   '.': [0, 0, 0, 0],              // Transparent
-  'O': [30, 31, 36, 255],         // Crisp dark outline (#1E1F24)
-  'G': [164, 167, 174, 255],      // Soft silver grey (#A4A7AE)
-  'L': [197, 199, 204, 255],      // Light highlight grey (#C5C7CC)
-  'D': [80, 83, 92, 255],         // Dark tabby stripes (#50535C)
-  'W': [197, 199, 204, 255],      // Light grey fur (#C5C7CC)
-  'P': [240, 124, 148, 255],      // Cute kitten pink nose (#F07C94)
-  'E': [255, 255, 255, 255],      // White inner ear (#FFFFFF)
-  'K': [26, 26, 30, 255],         // Eye pupil / black (#1A1A1E)
-  'A': [229, 169, 60, 255],       // Amber kitten eye (#E5A93C)
+  'O': [49, 53, 59, 255],         // Ink outline (#31353B)
+  'G': [109, 115, 123, 255],     // Grey coat (#6D737B)
+  'L': [200, 196, 186, 255],     // Light warm grey highlight (#C8C4BA)
+  'D': [86, 92, 100, 255],        // Dark tabby stripe / shade (#565C64)
+  'W': [250, 249, 246, 255],     // Off-white fur (#FAFAF6)
+  'P': [181, 141, 144, 255],     // Dusty rose nose (#B58D90)
+  'E': [239, 236, 228, 255],     // Warm off-white inner ear (#EFECE4)
+  'K': [49, 53, 59, 255],         // Ink pupil (#31353B)
+  'A': [194, 178, 105, 255],     // Amber iris (#C2B269)
   'H': [255, 255, 255, 255]       // Catchlight sparkle (#FFFFFF)
 };
 
@@ -83,7 +83,7 @@ function mirrorGrid(grid) {
   return mirrored;
 }
 
-function gridToPNG(grid) {
+function gridToPNG(grid, palette = PALETTE) {
   const width = grid[0].length;
   const height = grid.length;
 
@@ -94,7 +94,7 @@ function gridToPNG(grid) {
     rawData[offset++] = 0;
     for (let x = 0; x < width; x++) {
       const char = grid[y][x];
-      const color = PALETTE[char] || PALETTE['.'];
+      const color = palette[char] || palette['.'];
       rawData[offset++] = color[0];
       rawData[offset++] = color[1];
       rawData[offset++] = color[2];

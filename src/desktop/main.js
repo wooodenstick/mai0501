@@ -11,7 +11,10 @@ const SettingsManager = require('../settings/SettingsManager');
 
 let mainWindow = null;
 let tray = null;
-const settingsManager = new SettingsManager();
+const CompanionTray = require('./CompanionTray');
+let companion,devices;
+const mac=process.platform==='darwin';
+const settingsManager = new SettingsManager(mac?path.join(app.getPath('userData'),'mai_settings.json'):undefined);
 
 // ---------------------------------------------------------------------------
 // 🔄 Auto restart & rebuild (live development reload)
@@ -21,12 +24,13 @@ const settingsManager = new SettingsManager();
 // shown automatically — no manual close/restart needed.
 // Disable with:  MAI_AUTO_WATCH=0  (e.g. set MAI_AUTO_WATCH=0 && npm start)
 // ---------------------------------------------------------------------------
-const AUTO_WATCH = process.env.MAI_AUTO_WATCH !== '0';
+const AUTO_WATCH = !app.isPackaged && process.env.MAI_AUTO_WATCH !== '0';
 const PROJECT_ROOT = path.join(__dirname, '..', '..');
 const RESTART_DEBOUNCE_MS = 400;      // coalesce bursts of file events
 const RESTART_EXIT_DELAY_MS = 150;    // let the "reloading" toast paint first
 
 const WATCH_TARGETS = [
+  {dir:path.join(PROJECT_ROOT,'devices'), rebuild:false, name:'devices'}, 
   { dir: path.join(PROJECT_ROOT, 'src'),         rebuild: false, name: 'src' },
   { dir: path.join(PROJECT_ROOT, 'scripts'),     rebuild: true,  name: 'scripts' },
   { dir: path.join(PROJECT_ROOT, 'assets', 'mai'), rebuild: false, name: 'assets/mai' }
@@ -147,14 +151,20 @@ if (!gotLock) {
   app.quit();
 }
 
-function createOverlayWindow() {
+function overlayBounds() {
   const primaryDisplay = screen.getPrimaryDisplay();
   const { width, x, y } = primaryDisplay.bounds;
   const workArea = primaryDisplay.workArea;
+  if(mac) return workArea;
   // Top/left/right use the absolute screen edges, bottom stops at the taskbar top.
   const bottomEdge = workArea.y + workArea.height;
   const height = bottomEdge - y;
 
+  return { x, y, width, height };
+}
+
+function createOverlayWindow() {
+  const { x, y, width, height } = overlayBounds();
   mainWindow = new BrowserWindow({
     x,
     y,
@@ -185,7 +195,9 @@ function createOverlayWindow() {
   // Initially ignore all mouse events so clicks pass through to whatever is below
   mainWindow.setIgnoreMouseEvents(true, { forward: true });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  mainWindow.webContents.on('will-navigate',e=>e.preventDefault());
+  mainWindow.loadFile(devices?.page() || path.join(__dirname, '..', 'renderer', 'index.html'));
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -197,10 +209,12 @@ function createOverlayWindow() {
 // creation. Re-assert so she stays above every visible window.
 const TOPMOST_REASSERT_MS = 1000;
 function keepOverlayOnTop() {
+  companion.pulse();
+  if (companion.hidden) return;
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
     mainWindow.setAlwaysOnTop(true, 'screen-saver');
-    mainWindow.moveTop();
+    if(!mac) mainWindow.moveTop();
   } catch (e) { /* window is closing */ }
 }
 
@@ -233,6 +247,9 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
+      label: 'Life with Mai', submenu: companion.menu()
+    },
+    {
       label: isPaused ? 'Resume MAI' : 'Pause MAI',
       type: 'checkbox',
       checked: !isPaused,
@@ -253,6 +270,24 @@ function updateTrayMenu() {
           type: 'radio',
           checked: currentScale === 1,
           click: () => setScale(1)
+        },
+        {
+          label: 'Petite (1.5× - 54px)',
+          type: 'radio',
+          checked: currentScale === 1.5,
+          click: () => setScale(1.5)
+        },
+        {
+          label: 'Compact (1.75× - 63px)',
+          type: 'radio',
+          checked: currentScale === 1.75,
+          click: () => setScale(1.75)
+        },
+        {
+          label: 'Snug (1.90× - 68px)',
+          type: 'radio',
+          checked: currentScale === 1.90,
+          click: () => setScale(1.90)
         },
         {
           label: 'Medium (2× - 72px)',
@@ -367,9 +402,10 @@ ipcMain.on('set-ignore-mouse-events', (event, ignore, options) => {
 });
 
 ipcMain.handle('get-initial-data', () => {
-  const primary = screen.getPrimaryDisplay();
   return {
-    bounds: primary.bounds,
+    memory: companion.memory,
+    automatic: settingsManager.get('surprises')!==false,
+    bounds: mainWindow.getContentBounds(),
     settings: settingsManager.getAll(),
     assetsPath: path.join(__dirname, '..', '..', 'assets'),
     // Used by the renderer to showcase which version is currently running
@@ -391,7 +427,18 @@ app.whenReady().then(() => {
   launchCount = (settingsManager.get('launchCount') || 0) + 1;
   settingsManager.set('launchCount', launchCount);
 
+  companion=new CompanionTray(()=>mainWindow,settingsManager);
+  if(mac) {
+    app.dock.hide();
+    devices=require('../../devices/mac')(companion);
+  } else if(process.platform==='win32') {
+    try { require('../../devices/home').start(path.join(app.getPath('userData'),'home'),companion); }
+    catch(e){ console.warn('Mai home offline',e.message); }
+  }
   createOverlayWindow();
+  screen.on('display-metrics-changed', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setBounds(overlayBounds());
+  });
   createTray();
   setupAutoWatchers();
   setInterval(keepOverlayOnTop, TOPMOST_REASSERT_MS);

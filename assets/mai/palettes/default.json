@@ -4,25 +4,18 @@
   "author": "mai0501",
   "colors": {
     "transparent": null,
-    "outline": "#1E1F24",
-    "silver": "#A4A7AE",
-    "light_grey": "#C5C7CC",
-    "tabby_stripe": "#50535C",
-    "dark_charcoal": "#34363D",
-    "soft_white": "#FFFFFF",
-    "kitten_pink": "#F07C94",
-    "inner_ear_white": "#FFFFFF",
-    "eye_black": "#1A1A1E",
-    "eye_amber": "#E5A93C",
-    "eye_sparkle": "#FFFFFF",
-    "shadow": "rgba(30, 31, 36, 0.25)"
+    "outline": "#282732",
+    "tabby_stripe": "#282732",
+    "silver": "#9295A0",
+    "soft_white": "#FFFDF4",
+    "kitten_pink": "#EEA5A2"
   },
   "anatomy": {
     "species": "Felis catus",
     "breed_type": "Indian Domestic Kitten (Indie / Desi Kitten)",
     "gender": "Female",
     "body_type": "Chunky adorable kitten, cute rounded head, compact body, expressive paws, striped tail",
-    "fur": "Soft short kitten fur, grey tabby stripes with light grey blaze, chest, paws, and tail tip; white inner ears",
+    "fur": "Silver tabby, ivory bib, socks and tail tip, baby pink nose and inner ears",
     "silhouette": "Classic chunky pixel-art kitten with bold 1px clean outlines, bright pink nose, and white inner ears",
     "proportions": {
       "logical_width": 36,

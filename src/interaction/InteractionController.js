@@ -142,6 +142,11 @@ class InteractionController {
     let vx = 0;
     let vy = 0;
 
+    // A stationary hold sends no pointer moves, so expire old motion here too.
+    const cutoff = performance.now() - this.config.cursorHistoryWindowMs;
+    while (this.cursorHistory.length && this.cursorHistory[0].time < cutoff) {
+      this.cursorHistory.shift();
+    }
     if (this.cursorHistory.length >= 2) {
       const oldest = this.cursorHistory[0];
       const newest = this.cursorHistory[this.cursorHistory.length - 1];

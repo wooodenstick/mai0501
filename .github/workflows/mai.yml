@@ -1,0 +1,46 @@
+name: Mai devices
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node scripts/build_all_animations.js && npm test
+      - run: bash devices/mac-build.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mai-mac-${{ matrix.arch }}
+          path: out/Mai-mac-*.zip
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: node scripts/build_all_animations.js && npm test
+      - run: node android/build.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mai-Android-test
+          path: out/Mai.apk
+          if-no-files-found: error

@@ -353,7 +353,7 @@ function renderKitten(options = {}) {
   // Shifted down so paws stick to the absolute bottom edge of the frame.
   const wy = 15 + torsoY + 10;
   const hx = 16 + headTilt;
-  const hy = wy - 4 + headBob;
+  const hy = wy - 5 + headBob;
 
   // A. TAIL (Curved upright tail with white tip)
   const tx = 7;
@@ -371,8 +371,8 @@ function renderKitten(options = {}) {
   fillRect(grid, 9, wy + 1, 16, 9, 'O');
   fillRect(grid, 10, wy, 14, 10, 'O');
 
-  fillRect(grid, 10, wy + 2, 14, 7, 'G');
-  fillRect(grid, 11, wy + 1, 12, 8, 'G');
+  fillRect(grid, 10, wy + 2, 14, 8, 'G');
+  fillRect(grid, 11, wy + 1, 12, 9, 'G');
 
   // Vertical dark tabby stripes
   drawLine(grid, 13, wy + 1, 13, wy + 6, 'D');
@@ -380,7 +380,7 @@ function renderKitten(options = {}) {
   drawLine(grid, 21, wy + 1, 21, wy + 6, 'D');
 
   // White chest & belly bib
-  fillRect(grid, 18, wy + 3, 5, 5, 'W');
+  fillRect(grid, 18, wy + 2, 5, 4, 'W');
   fillRect(grid, 12, wy + 6, 9, 2, 'W');
 
   // C. SHORT STUBBY LEGS (paws pinned to frame bottom for edge contact)
@@ -431,10 +431,10 @@ function renderKittenHead(grid, x, y, eyeState = 'open', isPetted = false) {
   fillRect(grid, x, y + 3, 14, 4, 'G');
 
   // Whisker tufts (side pixels poking out)
-  setPixel(grid, x - 1, y + 3, 'O');
-  setPixel(grid, x - 1, y + 5, 'O');
-  setPixel(grid, x + 14, y + 3, 'O');
-  setPixel(grid, x + 14, y + 5, 'O');
+  setPixel(grid, x - 1, y + 3, 'L');
+  setPixel(grid, x - 1, y + 5, 'L');
+  setPixel(grid, x + 14, y + 3, 'L');
+  setPixel(grid, x + 14, y + 5, 'L');
 
   // 3. TABBY FOREHEAD STRIPES
   drawLine(grid, x + 2, y + 1, x + 3, y + 3, 'D');
@@ -465,12 +465,14 @@ function renderKittenHead(grid, x, y, eyeState = 'open', isPetted = false) {
     fillRect(grid, x + 3, y + 4, 2, 1, 'K');
     fillRect(grid, x + 9, y + 4, 2, 1, 'K');
   } else {
-    // Open 2x2 eyes with shiny catchlight
-    fillRect(grid, x + 3, y + 3, 2, 2, 'K');
-    setPixel(grid, x + 3, y + 3, 'H');
+    // Open eyes: amber iris (#C2B269), ink pupil, white catchlight
+    fillRect(grid, x + 3, y + 3, 2, 2, 'A');
+    setPixel(grid, x + 3, y + 3, 'K');
+    setPixel(grid, x + 2, y + 2, 'H');
 
-    fillRect(grid, x + 9, y + 3, 2, 2, 'K');
-    setPixel(grid, x + 9, y + 3, 'H');
+    fillRect(grid, x + 9, y + 3, 2, 2, 'A');
+    setPixel(grid, x + 9, y + 3, 'K');
+    setPixel(grid, x + 8, y + 2, 'H');
   }
 }
 

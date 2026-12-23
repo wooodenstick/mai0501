@@ -1,2 +1,11 @@
 node_modules/
 *.log
+
+mai_settings.json
+*.mai
+*.jks
+*.p12
+*.pem
+*.key
+out/
+.DS_Store

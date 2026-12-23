@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('maiDesktop', {
   onRestarting: (callback) => {
     ipcRenderer.on('restarting', (event, data) => callback(data));
   },
+  onMemory: callback=>ipcRenderer.on('shared-memory',(_,data)=>callback(data)),
+  onLifeCommand: callback => ipcRenderer.on('life',(_event,action)=>callback(action)),
+  saveMemory: memory => ipcRenderer.send('memory',memory),
   getInitialData: () => {
     return ipcRenderer.invoke('get-initial-data');
   },

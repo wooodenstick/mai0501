@@ -6,6 +6,12 @@
  * grey/white coat, short legs, raised banded tail. Transparent background.
  */
 
+// The active portrait and atlas must always use the same four-colour pose.
+if (require.main === module && !process.argv.includes('--legacy')) {
+  require('./build_all_animations');
+  return;
+}
+
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -15,13 +21,16 @@ const H = 64;
 
 const PALETTE = {
   '.': [0, 0, 0, 0],              // transparent
-  'K': [0x25, 0x26, 0x28, 255],   // black outline / pupil
-  'C': [0x38, 0x3a, 0x3b, 255],   // charcoal
-  'D': [0x66, 0x69, 0x6b, 255],   // dark grey
-  'M': [0x96, 0x98, 0x96, 255],   // medium grey (main coat)
-  'L': [0xbf, 0xc0, 0xbe, 255],   // light grey highlight
-  'W': [0xff, 0xff, 0xff, 255],   // white (muzzle, chest, paws)
-  'I': [0xf4, 0xf3, 0xef, 255]    // soft off-white (inner ears)
+  'O': [49, 53, 59, 255],         // ink outline / closed eye (#31353B)
+  'K': [49, 53, 59, 255],         // ink outline / pupil (#31353B)
+  'C': [86, 92, 100, 255],        // dark grey shade (#565C64)
+  'D': [61, 66, 73, 255],         // charcoal grey shade (#3D4249)
+  'M': [109, 115, 123, 255],     // grey coat (#6D737B)
+  'L': [200, 196, 186, 255],     // light warm grey highlight (#C8C4BA)
+  'W': [250, 249, 246, 255],     // off-white fur (#FAFAF6)
+  'I': [239, 236, 228, 255],     // warm off-white inner ear (#EFECE4)
+  'A': [194, 178, 105, 255],     // Amber iris (#C2B269)
+  'P': [181, 141, 144, 255]      // Dusty rose nose (#B58D90)
 };
 
 function createGrid() {
@@ -194,19 +203,18 @@ function render() {
   // ---------------------------------------------------------------
   // 6. FACE DETAILS
   // ---------------------------------------------------------------
-  // large expressive visible eye (centre-left of the face)
-  ellipse(g, 37, 23, 4, 5, 'K');   // black rim
-  ellipse(g, 37, 23, 3, 4, 'C');   // charcoal iris
-  ellipse(g, 37, 23, 2, 3, 'K');   // pupil
+  // large expressive visible eye: amber iris, ink pupil, white catchlight
+  ellipse(g, 37, 23, 4, 5, 'A');   // amber iris (#C2B269)
+  ellipse(g, 37, 23, 2, 3, 'K');   // ink pupil (#31353B)
   // pupil depth + catchlight
   rect(g, 36, 20, 2, 2, 'W');
   // subtle upper-eye light and lower lid
   set(g, 36, 17, 'L');
   set(g, 39, 26, 'C');
 
-  // small dark nose at the front-right of the face
-  rect(g, 55, 27, 3, 2, 'K');
-  set(g, 56, 26, 'C');
+  // small dusty-rose nose at the front-right of the face
+  rect(g, 55, 27, 3, 2, 'P');
+  set(g, 56, 26, 'L');
   // minimal mouth
   set(g, 56, 29, 'K');
   set(g, 55, 30, 'K');
@@ -311,12 +319,12 @@ const grid = shift(render(), -1, 0);
 const outDir = path.join(__dirname, '..', 'assets', 'mai', 'sprites');
 if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
 
-fs.writeFileSync(path.join(outDir, 'canonical_mai_64.png'), gridToPNG(grid, 1));
-fs.writeFileSync(path.join(outDir, 'canonical_mai_64_x8.png'), gridToPNG(grid, 8));
+fs.writeFileSync(path.join(outDir, 'legacy_mai_64.png'), gridToPNG(grid, 1));
+fs.writeFileSync(path.join(outDir, 'legacy_mai_64_x8.png'), gridToPNG(grid, 8));
 
 const small = downscale(grid, 36);
-fs.writeFileSync(path.join(outDir, 'canonical_mai_36.png'), gridToPNG(small, 1));
-fs.writeFileSync(path.join(outDir, 'canonical_mai_36_x10.png'), gridToPNG(small, 10));
+fs.writeFileSync(path.join(outDir, 'legacy_mai_36.png'), gridToPNG(small, 1));
+fs.writeFileSync(path.join(outDir, 'legacy_mai_36_x10.png'), gridToPNG(small, 10));
 
 console.log(ascii(grid));
 
@@ -338,4 +346,4 @@ if (process.argv.includes('--small')) {
   console.log(ascii(small));
 }
 
-console.log('\nWrote canonical_mai_64.png, canonical_mai_64_x8.png, canonical_mai_36.png, canonical_mai_36_x10.png');
+console.log('\nWrote legacy_mai_64.png, legacy_mai_64_x8.png, legacy_mai_36.png, legacy_mai_36_x10.png');

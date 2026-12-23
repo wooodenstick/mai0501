@@ -11,6 +11,8 @@
  * - Feline soundbox (cue coverage for every action, rate limiting, safe no-ops)
  */
 
+require('./baby_mai');
+require('./companion');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

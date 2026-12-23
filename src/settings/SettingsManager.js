@@ -10,7 +10,7 @@ const path = require('path');
 const DEFAULT_SETTINGS = {
   enabled: true,
   paused: false,
-  scale: 2.3,                      // 1: 36px, 2: 72px, 2.3: 83px (default), 2.1: 76px, 2.5: 90px, 3: 108px
+  scale: 2.3,                      // 1: 36px, 1.5: 54px, 1.75: 63px, 1.90: 68px, 2: 72px, 2.3: 83px (default), 2.1: 76px, 2.5: 90px, 3: 108px
   edgeActivityWeight: 75,          // 75% edge
   centerExplorationWeight: 15,     // 15% center exploration
   playfulWeight: 10,               // 10% playful actions

@@ -5,10 +5,9 @@
  * the desktop. From the centre she always pads back to the nearest edge
  * along a single axis, so no frame ever moves her diagonally.
  *
- * Actions (leaps, throws, play) are allowed to take her off the perimeter;
- * walking is not.
+ * Only user interactions and flight physics can leave the perimeter.
  *
- * Orientation: her legs stay glued to whatever edge she is travelling on.
+ * Orientation: the route follows the edge while the sprite has paw clearance.
  * The sprite is rotated by `rotationForEdge()` (0° on the floor, ±90° on
  * the walls, 180° on the ceiling) and the sprite's local "right" always
  * points along her direction of travel — so `facingForTravel()` and
@@ -35,9 +34,15 @@ class MovementSystem {
     this.tripRemaining = null;
 
     // Movement speeds in pixels per second
-    this.walkSpeed = 48;
-    this.runSpeed = 110;
-    this.climbSpeed = 38;
+    this.updatePace();
+  }
+
+  updatePace() {
+    // Cap cadence on the smaller tray sizes, preserving full-size speeds.
+    const scale = this.catSize.width / 36;
+    this.walkSpeed = Math.min(48, 16 * scale);
+    this.runSpeed = Math.min(110, 40 * scale);
+    this.climbSpeed = Math.min(38, 14 * scale);
   }
 
   // ----------------------------------------------------------------
@@ -59,11 +64,14 @@ class MovementSystem {
 
   setBounds(bounds) {
     this.bounds = bounds;
+    this.snapToEdgeLine();
     this.clampToScreen();
   }
 
   setCatSize(size) {
     this.catSize = size;
+    this.updatePace();
+    this.snapToEdgeLine();
     this.clampToScreen();
   }
 
@@ -234,17 +242,17 @@ class MovementSystem {
     const edge = this.currentEdge;
 
     if (edge === 'bottom') {
-      if (forward && this.x >= maxX - 2) this.turnOntoVerticalEdge('right');
-      else if (!forward && this.x <= 2) this.turnOntoVerticalEdge('left');
+      if (forward && this.x >= maxX) this.turnOntoVerticalEdge('right');
+      else if (!forward && this.x <= 0) this.turnOntoVerticalEdge('left');
     } else if (edge === 'top') {
-      if (forward && this.x <= 2) this.turnOntoVerticalEdge('left');
-      else if (!forward && this.x >= maxX - 2) this.turnOntoVerticalEdge('right');
+      if (forward && this.x <= 0) this.turnOntoVerticalEdge('left');
+      else if (!forward && this.x >= maxX) this.turnOntoVerticalEdge('right');
     } else if (edge === 'right') {
-      if (forward && this.y <= 2) this.turnOntoHorizontalEdge('top');
-      else if (!forward && this.y >= maxY - 2) this.turnOntoHorizontalEdge('bottom');
+      if (forward && this.y <= 0) this.turnOntoHorizontalEdge('top');
+      else if (!forward && this.y >= maxY) this.turnOntoHorizontalEdge('bottom');
     } else if (edge === 'left') {
-      if (forward && this.y >= maxY - 2) this.turnOntoHorizontalEdge('bottom');
-      else if (!forward && this.y <= 2) this.turnOntoHorizontalEdge('top');
+      if (forward && this.y >= maxY) this.turnOntoHorizontalEdge('bottom');
+      else if (!forward && this.y <= 0) this.turnOntoHorizontalEdge('top');
     }
   }
 
@@ -323,16 +331,25 @@ class MovementSystem {
     // An exploring stroll only belongs to the EXPLORING state
     if (state !== 'EXPLORING') this.tripRemaining = null;
 
-    if (state === 'WALKING') {
+    // A drop or resize can leave us inside. No autonomous state can
+    // override the shortest return, even if a decision timer expires.
+    if (!this.onEdge() && !behaviourState.isInteracting) {
+      this.tripRemaining = null;
+      this.moveAxisAlignedToEdge(this.walkSpeed);
+    } else if (state === 'WALKING') {
       this.updateWalking(deltaSec, facing, intent);
     } else if (state === 'RUNNING') {
-      this.updateRunning(deltaSec, facing);
+      this.updateRunning(deltaSec, facing, intent, behaviourState.stateProgress);
     } else if (state === 'EXPLORING') {
       this.updateExploring(deltaSec);
     } else if (state === 'CLIMBING') {
       this.updateClimbing(deltaSec, facing, intent);
     } else if (state === 'JUMPING') {
-      this.updateJumping(deltaSec, facing);
+      // Load the hind legs before take-off, coast in flight and brake on contact.
+      // Use the same normalized phase as the sprite, even for a shorter hop.
+      const p = behaviourState.stateProgress ?? 0.5;
+      const speed = p < 0.2 ? 0 : p < 0.3 ? 0.65 : p < 0.8 ? 1 : p < 0.9 ? 0.55 : 0.25;
+      this.updatePerimeterWalk(this.runSpeed * speed, facing);
     } else {
       // Stopped / Sitting / Sleeping / Idle / Playing in place
       this.vx = 0;
@@ -353,26 +370,31 @@ class MovementSystem {
     }
     // Walking up a wall is a climb: use the climbing pace
     const vertical = this.currentEdge === 'left' || this.currentEdge === 'right';
-    this.updatePerimeterWalk(vertical ? this.climbSpeed : this.walkSpeed, facing);
+    const pace = vertical ? this.climbSpeed : this.walkSpeed;
+    this.updatePerimeterWalk(intent === 'approach' ? pace * 0.62 : pace, facing);
   }
 
-  updateRunning(deltaSec, facing) {
+  updateRunning(deltaSec, facing, intent, progress = 0.5) {
     if (!this.onEdge()) {
       this.moveAxisAlignedToEdge(this.runSpeed);
       return;
     }
     const vertical = this.currentEdge === 'left' || this.currentEdge === 'right';
-    this.updatePerimeterWalk(vertical ? this.climbSpeed * 2 : this.runSpeed, facing);
+    const pace = vertical ? this.climbSpeed * 2 : this.runSpeed;
+    // Push off quickly and bleed speed into the first walking stride.
+    const fraction = intent === 'short_dash'
+      ? Math.min(1, 0.45 + progress * 4, 0.4 + (1-progress) * 2.4) : 1;
+    this.updatePerimeterWalk((intent === 'trot' ? this.walkSpeed * 1.7 : pace) * fraction, facing);
   }
 
   updateClimbing(deltaSec, facing, intent) {
     const goingDown = intent === 'climb_down' || intent === 'down';
     const maxY = this.maxY();
 
-    if (this.currentEdge === 'right' && goingDown && this.y >= maxY - 2) this.turnOntoHorizontalEdge('bottom');
-    else if (this.currentEdge === 'right' && !goingDown && this.y <= 2)  this.turnOntoHorizontalEdge('top');
-    else if (this.currentEdge === 'left' && goingDown && this.y >= maxY - 2) this.turnOntoHorizontalEdge('bottom');
-    else if (this.currentEdge === 'left' && !goingDown && this.y <= 2)  this.turnOntoHorizontalEdge('top');
+    if (this.currentEdge === 'right' && goingDown && this.y >= maxY) this.turnOntoHorizontalEdge('bottom');
+    else if (this.currentEdge === 'right' && !goingDown && this.y <= 0)  this.turnOntoHorizontalEdge('top');
+    else if (this.currentEdge === 'left' && goingDown && this.y >= maxY) this.turnOntoHorizontalEdge('bottom');
+    else if (this.currentEdge === 'left' && !goingDown && this.y <= 0)  this.turnOntoHorizontalEdge('top');
 
     if (this.currentEdge !== 'left' && this.currentEdge !== 'right') {
       // Reached the end of the wall: carry the momentum along the new edge
@@ -446,29 +468,9 @@ class MovementSystem {
     return delta;
   }
 
-  /**
-   * A playful leap: forward along a horizontal edge, or an explosive push
-   * off a wall into the room (actions are allowed to take her off the
-   * perimeter — she pads back to the nearest edge when she is done).
-   */
-  updateJumping(deltaSec, facing) {
-    if (this.currentEdge === 'left' || this.currentEdge === 'right') {
-      this.vx = (this.currentEdge === 'left' ? 1 : -1) * 90;
-      this.vy = 0;
-      return;
-    }
-    if (this.currentEdge === 'bottom' || this.currentEdge === 'top') {
-      const d = MovementSystem.travelVector(this.currentEdge, facing);
-      this.vx = d.x * 90;
-      this.vy = 0;
-      return;
-    }
-    // Centre of the desktop: hop forward
-    this.vx = (facing === 'left' ? -1 : 1) * 90;
-    this.vy = 0;
-  }
-
   setPosition(x, y) {
+    this.tripRemaining = null;
+    this.vx = this.vy = 0;
     this.x = x;
     this.y = y;
     this.clampToScreen();

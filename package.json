@@ -5,8 +5,11 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/verify_systems.js",
-    "build:sprites": "node scripts/build_all_animations.js"
+    "test": "node test/verify_systems.js && node test/devices.js",
+    "build:sprites": "node scripts/build_all_animations.js",
+    "build:android": "node scripts/build_all_animations.js && node android/build.js",
+    "build:mac": "node scripts/build_all_animations.js && bash devices/mac-build.sh",
+    "home:setup": "node devices/setup.js"
   },
   "keywords": [
     "pixel-art",
@@ -19,6 +22,6 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^45.3.2"
+    "electron": "^45.3.3"
   }
 }

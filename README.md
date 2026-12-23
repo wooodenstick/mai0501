@@ -1,3 +1,7 @@
+# Mai for Windows, macOS and Android
+
+[Installation, home sync and builds](DEVICES.md) · [MIT license](LICENSE)
+
 # MAI (mai0501)
 ### An autonomous pixel-art Indian cat living on the desktop
 
@@ -10,16 +14,37 @@ She is designed to feel like a real living digital entity living inside your com
 ## 🐾 Identity & Art Direction
 
 - **Character**: Female Indian domestic shorthair cat (Desi cat).
-- **Anatomy**: Complete, full-body cat in every single frame and animation. She is never cropped, never a floating head, and never an emoji. All 10 anatomical parts (Head, 2 Ears, Neck, Torso, 4 Legs, 4 Paws, Flexible Tail, Almond Eyes, Small Nose, Defined Muzzle) are faithfully articulated.
-- **Colour Palette**:
-  - Dominant fur: Silver grey (`#D5D5D2`), light grey (`#BFC0BE`), mid grey (`#969896`), dark grey (`#66696B`).
-  - Secondary accents: Soft off-white (`#F4F3EF`) on chest bib, muzzle, belly, and paws.
-  - Sparing markings: Charcoal (`#383A3B`) subtle tabby spine rings and tail tip.
-  - Eyes: Amber/hazel (`#C89F3A`) with catchlight (`#FFFFFF`).
-  - Nose: Dusky rose leather (`#614C51`).
+- **Portrait**: Silver tabby kitten with short ears, compact cheeks, tiny eyes, ivory bib, socks and tail tip. The approved pose is sit_left frame 0.
+- **Four opaque colours**: Charcoal #282732, silver #9295A0, soft ivory #FFFDF4 and baby pink #EEA5A2. Transparency is separate.
 - **Art Style**: Authentic, crisp 2D pixel art on a 36×36 logical grid, rendered at 2.3× default scale (~83×83px) with `image-rendering: pixelated`.
 
 ---
+
+## Life with Mai
+
+The original seated portrait pairs with a raised-chin side profile. Standing,
+walking, trotting, running, stalking, climbing, jumping and landing share a
+single set of joints in `scripts/approved_poses.js`. The twelve-frame walk
+plants one paw every three pixels. The trot pairs opposite paws, and the
+run groups the front and back feet into a bound. Open
+[Little rituals](assets/mai/sprites/preview.html) to play or step through all 294 frames.
+A slow pass over her head or back counts as a stroke. Repeated strokes deepen her purr.
+She can greet you after a break, walk to your nearest edge, look back after a dash,
+or settle into a familiar spot. Her pace and sound follow local time and her learned routine.
+
+Right-click the tray icon and open **Life with Mai**. Choose **Come sit nearby**,
+**Remember this spot** or **Go to favourite spot**. **Little things** offers one
+temporary toy or scene at a time. Turn off **Occasional surprises** for manual use.
+Rain is a local animation. Optional fullscreen hiding uses a hidden Windows PowerShell
+helper to check the shell notification state while the option is on.
+
+Mai stores her identity, last resting position, preferences, activity by hour and up
+to 128 diary events in Electron's user data folder, in mai-memory.json. The tray
+shows the ten latest entries. Uncheck **Keep diary entries** to stop adding entries.
+She uses the Windows idle duration and pointer activity without reading keystrokes,
+window titles or screen contents. Unpaired use works offline. Pairing shares this data with your private Windows host.
+**Save a copy of Mai** exports this private data as plain JSON. **Restore Mai**
+loads it on another installation, preserving one previous copy on the destination.
 
 ## 🎮 Interactions
 
@@ -52,15 +77,18 @@ MAI has her own independent will and does not demand constant user attention:
   - **75% Edge Activities**: Walking along the bottom taskbar, climbing vertical screen borders, resting, napping.
   - **15% Exploration**: Picking a fresh spot and strolling the perimeter to reach it, then settling there.
   - **10% Playful Actions**: Zoomies, playful pounces, batting invisible specks, stalking the cursor, stretching.
+- **Quiet time** — After 20 seconds without pointer or inferred keyboard activity, MAI folds her paws and closes her eyes over six seconds. She stays asleep until input resumes, then raises her head over five seconds. Moving during the descent reverses the pose. This uses the existing overlay input events and idle scheduler.
+- **Playful dash** — During a patrol she sometimes pauses with one paw lifted, lowers her shoulders, then springs forward along the edge and eases back to a walk. A cooldown keeps these little hunts occasional.
+- **Attention** — Nearby pointer motion can interrupt a patrol. MAI looks along her edge, takes a few careful steps, then bats once if close enough. She resumes patrol if the pointer moves away. A cooldown prevents repeated interruptions.
 - **Feline Pace**: MAI changes what she is doing every few seconds — walking, running, jumping, pouncing, chasing her tail, grooming, looking around, stretching, yawning, scratching the wall, sitting for a moment, and taking short naps before she is off again.
 
 ---
 
-## 🧭 Edge-Strict Locomotion & Orientation
+## 🧭 Perimeter Locomotion & Orientation
 
 - **Perimeter only**: Walking, running and climbing follow the screen border exactly — one axis at a time, turning corners instead of ever cutting diagonally across the desktop. From the centre she pads back to the nearest edge along a single axis.
-- **Legs glued to the edge**: Her sprite rotates to whatever edge she is on — upright on the floor (0°), sideways against the right wall (−90°), upside-down on the ceiling (180°), sideways against the left wall (+90°) — and her nose always points the way she is travelling.
-- **Actions may take space elsewhere**: Playful leaps (including pushing off a wall into the room), throws and landings are free to leave the border; once they are over she walks back to the nearest edge.
+- **Paw clearance** — Her walk and trot use the border as the paw contact line. She lifts clear during a bound and settles back down to rest. Her sprite rotates to whatever edge she is on — upright on the floor (0°), sideways against the right wall (−90°), upside-down on the ceiling (180°), sideways against the left wall (+90°) — and her nose always points the way she is travelling.
+- **Edge recovery**: Only carrying and throwing can take MAI off the perimeter. A gentle interior drop starts an uninterrupted walk to the nearest edge. A throw uses gravity and lands above the taskbar. Autonomous jumps animate a small hop while travelling along the edge.
 
 ---
 
@@ -97,7 +125,7 @@ mai0501/
 │       ├── palettes/        # Color schemes & breed profiles
 │       ├── references/      # Anatomical documentation
 │       ├── sprites/         # Spritesheet PNG, manifest JSON, preview.html
-│       └── animations/      # Individual PNG frame sequences (32 clips)
+│       └── animations/      # Individual PNG frame sequences (40 clips)
 ├── src/
 │   ├── behaviour/           # Autonomous FSM & weighted decision engine
 │   ├── movement/            # Strict edge-only locomotion, corner turns, edge rotation
@@ -111,7 +139,7 @@ mai0501/
 │   └── main.js              # Application entry point
 ├── scripts/
 │   ├── generate_sprites.js  # Zero-dependency PNG encoder
-│   ├── cat_anatomy_generator.js # Anatomical pixel matrix builder
+│   ├── baby_mai.js             # Four-colour poses and frame sequences
 │   └── build_all_animations.js  # Complete asset generator
 └── test/
     └── verify_systems.js    # Automated 11-part test suite
@@ -194,7 +222,7 @@ MAI watches its own files while running and updates itself automatically — no 
 - Disable the watcher (for normal/end-user use) by setting the environment variable `MAI_AUTO_WATCH=0` before launching.
 
 ### Inspect Sprite Sheet in Browser
-Open `assets/mai/sprites/preview.html` in any browser to inspect all 32 animated clips side-by-side!
+Open [the animated gallery](assets/mai/sprites/preview.html) in any browser to inspect all 38 animated clips side-by-side!
 
 ---
 
@@ -202,7 +230,7 @@ Open `assets/mai/sprites/preview.html` in any browser to inspect all 32 animated
 
 Right-click the MAI cat icon in the Windows notification tray to:
 - **Resume / Pause MAI**: Temporarily halt autonomous actions.
-- **Character Size**: Choose between Small (1× / 36px), Medium (2× / 72px), Cozy (2.1× / 76px), Natural (2.3× / ~83px, default), Roomy (2.5× / 90px), or Large (3× / 108px).
+- **Character Size**: Choose between Small (1× / 36px), Petite (1.5× / 54px), Compact (1.75× / 63px), Snug (1.90× / 68px), Medium (2× / 72px), Cozy (2.1× / 76px), Natural (2.3× / ~83px, default), Roomy (2.5× / 90px), or Large (3× / 108px).
 - **Sound**: Enable/disable the synthesized soundbox (purr, mew, and a subtle cue for every action).
 - **Reset Position**: Bring MAI immediately back to the bottom center of your screen.
 - **Exit MAI**: Safely close the overlay.

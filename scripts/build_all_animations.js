@@ -1,17 +1,12 @@
 /**
  * MAI (mai0501) - Animation Assembler (Kitten Edition)
- * Builds all 32 animation sequences with the new chunky retro pixel-art kitten aesthetic.
+ * Builds the desktop clips, portraits and standalone gallery.
  */
 
 const fs = require('fs');
 const path = require('path');
-const {
-  renderKitten,
-  renderClimbingKitten,
-  mirrorGrid,
-  gridToPNG
-} = require('./cat_anatomy_generator');
-const { WIDTH, HEIGHT, PALETTE } = require('./generate_sprites');
+const { sequence, encode: gridToPNG } = require('./baby_mai');
+const { WIDTH, HEIGHT, mirrorGrid } = require('./generate_sprites');
 
 const OUTPUT_DIR = path.join(__dirname, '..', 'assets', 'mai', 'animations');
 const SPRITES_DIR = path.join(__dirname, '..', 'assets', 'mai', 'sprites');
@@ -21,139 +16,11 @@ if (!fs.existsSync(SPRITES_DIR)) fs.mkdirSync(SPRITES_DIR, { recursive: true });
 
 const animations = {};
 
-// 1. IDLE (4 frames)
-animations['idle_right'] = [
-  renderKitten({ torsoY: 0, headBob: 0, eyeState: 'open' }),
-  renderKitten({ torsoY: -1, headBob: -1, eyeState: 'open' }),
-  renderKitten({ torsoY: -1, headBob: -1, eyeState: 'half' }),
-  renderKitten({ torsoY: 0, headBob: 0, eyeState: 'open' })
-];
-
-// 2. WALK (4 frames - Cute bouncy kitten trot)
-animations['walk_right'] = [
-  renderKitten({ torsoY: 0, headBob: 0, frontLegOffset: [2, 0], backLegOffset: [-2, 0] }),
-  renderKitten({ torsoY: 1, headBob: 1, frontLegOffset: [0, 0], backLegOffset: [1, -1] }),
-  renderKitten({ torsoY: 0, headBob: 0, frontLegOffset: [-2, 0], backLegOffset: [2, 0] }),
-  renderKitten({ torsoY: 1, headBob: 1, frontLegOffset: [1, -1], backLegOffset: [0, 0] })
-];
-
-// 3. RUN (4 frames - Playful kitten zoomies)
-animations['run_right'] = [
-  renderKitten({ postureType: 'running', torsoY: 0, headBob: 0, frontLegOffset: [2, 0], backLegOffset: [-2, 0] }),
-  renderKitten({ postureType: 'running', torsoY: -2, headBob: -1, frontLegOffset: [0, -2], backLegOffset: [0, -2] }),
-  renderKitten({ postureType: 'running', torsoY: 1, headBob: 1, frontLegOffset: [-1, 0], backLegOffset: [1, 0] }),
-  renderKitten({ postureType: 'running', torsoY: -1, headBob: 0, frontLegOffset: [1, -1], backLegOffset: [-1, -1] })
-];
-
-// 4. SIT (4 frames - Reference: Image 2 bottom-left grey tabby kitten)
-animations['sit_right'] = [
-  renderKitten({ postureType: 'sitting', torsoY: 0, headBob: 0, eyeState: 'open' }),
-  renderKitten({ postureType: 'sitting', torsoY: -1, headBob: -1, eyeState: 'open' }),
-  renderKitten({ postureType: 'sitting', torsoY: -1, headBob: -1, eyeState: 'blink' }),
-  renderKitten({ postureType: 'sitting', torsoY: 0, headBob: 0, eyeState: 'open' })
-];
-
-// 5. SLEEP - LOAF (4 frames - Reference: Image 4)
-animations['sleep_loaf'] = [
-  renderKitten({ postureType: 'sleeping_loaf', torsoY: 0, headBob: 0, eyeState: 'closed' }),
-  renderKitten({ postureType: 'sleeping_loaf', torsoY: -1, headBob: -1, eyeState: 'closed' }),
-  renderKitten({ postureType: 'sleeping_loaf', torsoY: -1, headBob: -1, eyeState: 'closed' }),
-  renderKitten({ postureType: 'sleeping_loaf', torsoY: 0, headBob: 0, eyeState: 'closed' })
-];
-
-// 6. SLEEP - CURL (4 frames - Reference: Image 3)
-animations['sleep_curl'] = [
-  renderKitten({ postureType: 'sleeping_curl', torsoY: 0 }),
-  renderKitten({ postureType: 'sleeping_curl', torsoY: -1 }),
-  renderKitten({ postureType: 'sleeping_curl', torsoY: -1 }),
-  renderKitten({ postureType: 'sleeping_curl', torsoY: 0 })
-];
-
-// 7. STRETCH (4 frames)
-animations['stretch_right'] = [
-  renderKitten({ postureType: 'stretching', torsoY: 0, eyeState: 'half' }),
-  renderKitten({ postureType: 'stretching', torsoY: 1, eyeState: 'happy_squint' }),
-  renderKitten({ postureType: 'stretching', torsoY: 1, eyeState: 'happy_squint' }),
-  renderKitten({ postureType: 'stretching', torsoY: 0, eyeState: 'open' })
-];
-
-// 8. GROOM (4 frames - Face wash)
-animations['groom_right'] = [
-  renderKitten({ postureType: 'sitting', eyeState: 'half', headBob: 1, headTilt: -1 }),
-  renderKitten({ postureType: 'sitting', eyeState: 'happy_squint', headBob: 2, headTilt: 1 }),
-  renderKitten({ postureType: 'sitting', eyeState: 'happy_squint', headBob: 1, headTilt: 2 }),
-  renderKitten({ postureType: 'sitting', eyeState: 'open', headBob: 0, headTilt: 0 })
-];
-
-// 9. JUMP (4 frames)
-animations['jump_right'] = [
-  renderKitten({ torsoY: 2, headBob: 2, eyeState: 'curious' }), // Crouch
-  renderKitten({ postureType: 'running', torsoY: -4, headBob: -2, frontLegOffset: [3, -2], backLegOffset: [-2, 0] }), // Launch
-  renderKitten({ postureType: 'running', torsoY: -6, headBob: -1, frontLegOffset: [1, -3], backLegOffset: [-1, -3] }), // Apex
-  renderKitten({ postureType: 'running', torsoY: -2, headBob: 1, frontLegOffset: [2, 1], backLegOffset: [-1, 0] })    // Descent
-];
-
-// 10. LANDING (3 frames)
-animations['landing_right'] = [
-  renderKitten({ torsoY: 3, headBob: 3, eyeState: 'blink' }), // Impact squash
-  renderKitten({ torsoY: -1, headBob: -1, eyeState: 'open' }), // Elastic spring
-  renderKitten({ torsoY: 0, headBob: 0, eyeState: 'open' })    // Settle
-];
-
-// 11. CLIMB UP & CLIMB DOWN
-animations['climb_up'] = [
-  renderClimbingKitten(0, false),
-  renderClimbingKitten(1, false),
-  renderClimbingKitten(2, false),
-  renderClimbingKitten(3, false)
-];
-
-animations['climb_down'] = [
-  renderClimbingKitten(0, true),
-  renderClimbingKitten(1, true),
-  renderClimbingKitten(2, true),
-  renderClimbingKitten(3, true)
-];
-
-// 12. CARRIED (4 frames of dangling kitten paws)
-animations['carried_right'] = [
-  renderKitten({ postureType: 'carried', headBob: 0, eyeState: 'curious', frontLegOffset: [0, 0], backLegOffset: [0, 0] }),
-  renderKitten({ postureType: 'carried', headBob: 1, eyeState: 'open', frontLegOffset: [1, 1], backLegOffset: [-1, 0] }),
-  renderKitten({ postureType: 'carried', headBob: 0, eyeState: 'open', frontLegOffset: [0, 0], backLegOffset: [0, 0] }),
-  renderKitten({ postureType: 'carried', headBob: -1, eyeState: 'open', frontLegOffset: [-1, 0], backLegOffset: [1, 1] })
-];
-
-// 13. THROWN / FALLING
-animations['falling_right'] = [
-  renderKitten({ postureType: 'falling', torsoY: 0, headBob: 0, eyeState: 'open' }),
-  renderKitten({ postureType: 'falling', torsoY: 1, headBob: 0, eyeState: 'open' }),
-  renderKitten({ postureType: 'falling', torsoY: 0, headBob: 1, eyeState: 'open' }),
-  renderKitten({ postureType: 'falling', torsoY: -1, headBob: 0, eyeState: 'open' })
-];
-
-// 14. PETTED (Happy squinting crescents `^ . ^`, pink nose, purring kitten)
-animations['petted_right'] = [
-  renderKitten({ postureType: 'sitting', headBob: -1, headTilt: 1, isPetted: true, eyeState: 'half' }),
-  renderKitten({ postureType: 'sitting', headBob: -2, headTilt: 2, isPetted: true, eyeState: 'happy_squint' }),
-  renderKitten({ postureType: 'sitting', headBob: -2, headTilt: 2, isPetted: true, eyeState: 'happy_squint' }),
-  renderKitten({ postureType: 'sitting', headBob: -1, headTilt: 1, isPetted: true, eyeState: 'half' })
-];
-
-// 15. WATCHING (Alert kitten crawl tracking cursor)
-animations['watching_right'] = [
-  renderKitten({ torsoY: 1, headBob: 1, eyeState: 'curious' }),
-  renderKitten({ torsoY: 1, headBob: 1, eyeState: 'curious', headTilt: 1 }),
-  renderKitten({ torsoY: 1, headBob: 0, eyeState: 'curious' }),
-  renderKitten({ torsoY: 1, headBob: 1, eyeState: 'curious', headTilt: -1 })
-];
-
-// 16. PLAYING (Playful kitten pounce & batting)
-animations['playing_right'] = [
-  renderKitten({ torsoY: 2, headBob: 2, frontLegOffset: [1, 1] }),
-  renderKitten({ postureType: 'running', torsoY: -3, headBob: -2, frontLegOffset: [3, -3] }),
-  renderKitten({ postureType: 'sitting', torsoY: 0, headBob: 0, frontLegOffset: [4, -5] }),
-  renderKitten({ torsoY: 1, headBob: 1, frontLegOffset: [1, 0] })
-];
+for (const action of ['idle','trot','walk','run','sit','sleep_loaf','sleep_curl','stretch','groom',
+                      'jump','landing','climb_up','climb_down','carried','falling','petted','watching','playing','settle','nap','stalk']) {
+  const name = /^(sleep|climb)/.test(action) ? action : action + '_right';
+  animations[name] = sequence(action);
+}
 
 // Generate mirrored left-facing animations
 const rightKeys = Object.keys(animations).filter(k => k.endsWith('_right'));
@@ -252,3 +119,29 @@ fs.writeFileSync(
 );
 
 console.log('Kitten sprite generation complete!');
+
+const portrait = animations.sit_left[0];
+function enlarged(grid, factor) {
+  return grid.flatMap(row => Array(factor).fill(row.flatMap(p => Array(factor).fill(p))));
+}
+// Keep the native pixels intact on the larger reference canvas.
+const large = Array.from({length:64}, () => Array(64).fill('.'));
+portrait.forEach((row,y) => large[y+10].splice(14,36,...row));
+for (const [name,grid] of [['36',portrait],['36_x10',enlarged(portrait,10)],
+                            ['64',large],['64_x8',enlarged(large,8)]]) {
+  fs.writeFileSync(path.join(SPRITES_DIR,'canonical_mai_'+name+'.png'),gridToPNG(grid));
+}
+// Windows accepts a PNG image inside an ICO directory. Keep the shortcut
+// synchronized with the active portrait without a second drawing pipeline.
+const iconImage = gridToPNG(portrait);
+const header = Buffer.alloc(22);
+header.writeUInt16LE(1, 2);  // icon
+header.writeUInt16LE(1, 4);  // one entry
+header[6] = WIDTH;
+header[7] = HEIGHT;
+header.writeUInt16LE(1, 10);
+header.writeUInt16LE(32, 12);
+header.writeUInt32LE(iconImage.length, 14);
+header.writeUInt32LE(header.length, 18);
+fs.writeFileSync(path.join(__dirname, '..', 'Launch_MAI.ico'), Buffer.concat([header, iconImage]));
+require('./build_preview');
